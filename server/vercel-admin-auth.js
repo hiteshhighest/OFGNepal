@@ -40,7 +40,7 @@ function signedIn(request) {
   }
 }
 
-function sameOrigin(request) {
+export function requestHasSameOrigin(request) {
   const origin = request.headers.get('origin');
   if (!origin) return false;
   try {
@@ -54,6 +54,11 @@ function allowLogin(request) {
   const forwardedFor = request.headers.get('x-forwarded-for') || 'unknown';
   const client = forwardedFor.split(',').at(-1).trim();
   const now = Date.now();
+  if (failedLogins.size > 4096) {
+    for (const [key, value] of failedLogins) {
+      if (now - value.startedAt >= 15 * 60 * 1000) failedLogins.delete(key);
+    }
+  }
   const previous = failedLogins.get(client);
   if (previous && now - previous.startedAt < 15 * 60 * 1000 && previous.count >= 8) return false;
   if (!previous || now - previous.startedAt >= 15 * 60 * 1000) failedLogins.set(client, { startedAt: now, count: 0 });
@@ -75,7 +80,7 @@ export function adminJson(body, status = 200, headers = {}) {
 }
 
 export async function adminLogin(request) {
-  if (!sameOrigin(request)) return json({ error: 'Request origin was not accepted.' }, 403);
+  if (!requestHasSameOrigin(request)) return json({ error: 'Request origin was not accepted.' }, 403);
   if (!allowLogin(request)) return json({ error: 'Too many sign-in attempts. Try again later.' }, 429);
 
   const key = secret();
@@ -112,7 +117,7 @@ export async function adminLogin(request) {
 }
 
 export function adminLogout(request) {
-  if (!sameOrigin(request)) return json({ error: 'Request origin was not accepted.' }, 403);
+  if (!requestHasSameOrigin(request)) return json({ error: 'Request origin was not accepted.' }, 403);
   return json({ ok: true }, 200, {
     'Set-Cookie': `${cookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,
   });
