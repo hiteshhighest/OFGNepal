@@ -4,3 +4,6 @@ dist/
 server/data/sessions/
 server/data/*.tmp
 npm-debug.log*
+
+.vercel
+.env.local
