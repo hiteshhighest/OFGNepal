@@ -1,0 +1,25 @@
+{
+  "programs": [
+    {
+      "title": "Program 1",
+      "description": "Program demo",
+      "image": "/uploads/78e9067e-2fb1-4d64-9940-ecf1430e8e00.png",
+      "date": "School Event"
+    }
+  ],
+  "gallery": [
+    {
+      "title": "Photo 1",
+      "description": "Nice photo",
+      "image": "/uploads/dbd1df20-b354-499f-8140-80a3dc230d7d.png"
+    }
+  ],
+  "team": [
+    {
+      "title": "Team 1",
+      "description": "Hello, I am a team member",
+      "image": "/uploads/db72915e-64fe-47f2-994b-45cf5c1da5c4.jpg",
+      "role": "IT Head"
+    }
+  ]
+}
