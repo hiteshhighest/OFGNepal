@@ -14,6 +14,24 @@ function cards(kind){const list=entries.filter(e=>e.kind===kind);if(!list.length
 return '<div class="grid">'+list.map((e,i)=>'<article class="card">'+(e.image?'<img class="gallery-img" loading="lazy" src="'+esc(e.image)+'" alt="'+esc(e.title)+'">':kind==='program'?art(i):kind==='team'?'<div class="member-mark">'+esc(e.title.split(' ').map(n=>n[0]).slice(0,2).join(''))+'</div>':'')+'<div class="card-content"><span class="tag">'+esc(e.category||kind)+'</span><h3>'+esc(e.title)+'</h3><p>'+esc(e.body)+'</p></div></article>').join('')+'</div>'}
 function publicEvents(){const list=entries.filter(e=>e.kind==='event');return list.length?'<div class="grid">'+list.sort((a,b)=>b.date.localeCompare(a.date)).map(e=>'<article class="card"><div class="card-content"><span class="tag">'+fmt(e.date)+'</span><h3>'+esc(e.title)+'</h3><p>'+esc(e.body)+'</p></div></article>').join('')+'</div>':'<div class="empty">Chapter events will appear here when they are added.</div>'}
 function pageIntro(kicker,title,copy){return '<section class="page-intro"><div class="wrap"><p class="eyebrow">'+esc(kicker)+'</p><h1>'+title+'</h1><p class="lead">'+copy+'</p></div></section>'}
+function updateSeo(path){
+ const descriptions={
+  '/':'Origami For Good Nepal brings young people together through creative workshops, volunteering and community events.',
+  '/programs':'Explore Origami For Good Nepal workshops and community programs using origami to encourage learning, creativity and connection.',
+  '/events':'Find Origami For Good Nepal workshops, gatherings and community events.',
+  '/gallery':'See photos and stories from Origami For Good Nepal workshops, volunteers and community activities.',
+  '/team':'Meet the volunteers behind Origami For Good Nepal and their work in creativity, connection and community service.',
+  '/get-involved':'Volunteer with Origami For Good Nepal. Share your time, skills and ideas through creative community activities.'
+ };
+ const description=descriptions[path]||descriptions['/'];
+ const canonical='https://ofgnepal.vercel.app'+(path==='/'?'/':path);
+ const setMeta=(selector,attribute,value)=>{const element=document.querySelector(selector);if(element)element.setAttribute(attribute,value)};
+ setMeta('meta[name="description"]','content',description);
+ setMeta('meta[property="og:description"]','content',description);
+ setMeta('meta[name="twitter:description"]','content',description);
+ setMeta('meta[property="og:url"]','content',canonical);
+ const link=document.querySelector('link[rel="canonical"]');if(link)link.href=canonical;
+}
 function home(){
  app.innerHTML=`<section class="home-hero"><div class="wrap hero"><div><p class="eyebrow">Origami For Good Nepal</p><h1>Creative action.<br><em>Lasting impact.</em></h1><p class="lead">A youth-led community using origami to bring people together, build confidence and make service part of everyday life.</p><div class="actions"><a class="btn" href="/get-involved">Volunteer</a><a class="text-link" href="/events">See upcoming events</a></div></div><div class="hero-image" role="img" aria-label="Illustration of an origami crane. Paper, patience and purpose."><p aria-hidden="true">Paper, patience and purpose</p></div></div></section>
  <section class="block" id="about"><div class="wrap intro"><div><p class="eyebrow">About the chapter</p><h2>Making room for <em>good ideas.</em></h2></div><div><p>Origami For Good Nepal is a youth-led volunteer organization that uses the art of origami to create community impact.</p><p>Through workshops and events, the chapter gives young people opportunities to contribute, lead and connect.</p></div></div></section>
@@ -124,6 +142,7 @@ document.addEventListener('click',async e=>{
 });
 async function route(){
  const h=location.hash.slice(1),path=location.pathname.replace(/\/$/,'')||'/';
+ updateSeo(path);
  try{
  if(h==='portal'){await portal();window.scrollTo(0,0);return}
  entries=(await api('public')).entries;
