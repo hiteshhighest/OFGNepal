@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 520" fill="none">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#f9c9d3"/><stop offset="1" stop-color="#e993aa"/></linearGradient>
+ <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="#843b55" opacity=".15"/></pattern>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="12"/></filter>
+</defs>
+<path fill="url(#bg)" d="M0 0h600v520H0z"/>
+<circle cx="310" cy="254" r="175" fill="#ffdfd9" opacity=".67"/>
+<g stroke="#bd6d82" stroke-width="1" opacity=".55">
+<circle cx="310" cy="254" r="188"/><circle cx="310" cy="254" r="198" stroke-dasharray="2 6"/>
+<path d="M35 405c92-56 138-21 202-42M22 421c104-56 150-22 215-42M378 103c60-55 130-38 197-72M389 115c64-50 131-34 197-68"/>
+</g>
+<g fill="#fff0e4"><path d="M76 108l6 14 15 4-15 4-6 15-5-15-15-4 15-4z"/><path d="M503 338l4 10 10 4-10 3-4 11-4-11-11-3 11-4z"/><circle cx="111" cy="160" r="3"/><circle cx="510" cy="151" r="3"/></g>
+<ellipse cx="307" cy="402" rx="161" ry="17" fill="#9b4d64" opacity=".24" filter="url(#shadow)"/>
+<!-- Folded wings -->
+<path d="M302 294 91 91 180 265 273 328Z" fill="#f9a6b7"/>
+<path d="M91 91 232 231 302 294 180 265Z" fill="#fce2d9"/>
+<path d="M91 91 180 265 232 231Z" fill="#f7b3bf"/>
+<path d="M180 265 232 231 302 294 273 328Z" fill="#d76d91"/>
+<path d="M299 294 400 71 385 237 343 321Z" fill="#f7b0c5"/>
+<path d="M400 71 328 231 299 294 385 237Z" fill="#ffddd9"/>
+<path d="M400 71 385 237 343 321 364 219Z" fill="#df7fa2"/>
+<path d="M328 231 364 219 343 321 299 294Z" fill="#ef91b0"/>
+<!-- Body, tail and neck -->
+<path d="M123 349 273 294 312 307 250 353Z" fill="#e47d9d"/>
+<path d="M123 349 250 353 273 294Z" fill="#f9bcc8"/>
+<path d="M250 353 273 294 312 307 352 340 300 374Z" fill="#c65e84"/>
+<path d="M250 353 312 307 352 340 300 374Z" fill="#f3a0b7"/>
+<path d="M300 374 352 340 437 205 414 206 328 310 312 307Z" fill="#df7599"/>
+<path d="M312 307 414 206 437 205 352 340Z" fill="#ffe0d9"/>
+<path d="M414 206 444 188 470 201 437 205Z" fill="#f9bdc7"/>
+<path d="M444 188 470 201 494 218 437 205Z" fill="#cb678a"/>
+<path d="M437 205 494 218 454 215Z" fill="#a95073"/>
+<g stroke="#fff0e4" stroke-width="1.2" opacity=".65"><path d="M91 91l141 140 70 63M400 71l-72 160M123 349l150-55 39 13 102-101M250 353l50 21 52-34"/></g>
+<path fill="url(#dots)" d="M0 0h600v520H0z" opacity=".55"/>
+<path d="M20 20h26m-26 0v26m560-26h-26m26 0v26M20 500h26m-26 0v-26m560 26h-26m26 0v-26" stroke="#a95b73" opacity=".7"/>
+</svg>

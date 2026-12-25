@@ -1,0 +1,12 @@
+{
+  "name": "ofg-nepal",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"start": "node server.js"},
+  "engines": {"node": ">=22.13.0"},
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "@vercel/blob": "^3.0.1",
+    "nodemailer": "^11.1.0"
+  }
+}

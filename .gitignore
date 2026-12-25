@@ -1,0 +1,10 @@
+﻿.env
+.env.local
+.env.*.local
+data/
+node_modules/
+public/uploads/
+*.sqlite*
+*.log
+.vercel/
+.upstream/
