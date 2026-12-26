@@ -176,15 +176,17 @@ async function route(){
  const h=location.hash.slice(1),path=location.pathname.replace(/\/$/,'')||'/';
  updateSeo(path);
  try{
- if(h==='portal'){await portal();window.scrollTo(0,0);return}
+ if(h==='portal'){if(!initialPortalData)portalLoading();await portal();window.scrollTo(0,0);return}
  entries=(await api('public')).entries;
  if(path==='/programs')programsPage();else if(path==='/team')teamPage();else if(path==='/gallery')galleryPage();else if(path==='/events')eventsPage();else if(path==='/get-involved')involvedPage();else home();
  if(h==='about')document.getElementById(h)?.scrollIntoView();else window.scrollTo(0,0);
  }catch(e){toast(e.message)}
 }
+function portalLoading(){app.innerHTML=`<section class="wrap portal portal-loading" aria-label="Loading volunteer portal" aria-busy="true"><div class="portal-top"><div><div class="skeleton skeleton-label"></div><div class="skeleton skeleton-title"></div></div><div class="skeleton skeleton-button"></div></div><div class="skeleton-tabs"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div><div class="skeleton-stats"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><div class="skeleton skeleton-panel"></div><div class="skeleton skeleton-panel chart-placeholder"></div><p class="loading-copy" role="status">Loading your volunteer portal…</p></section>`}
 $('.menu').onclick=()=>{const n=$('#nav'),open=n.classList.toggle('open');$('.menu').setAttribute('aria-expanded',String(open))};
 $('#nav').addEventListener('click',()=>$('#nav').classList.remove('open'));
 window.addEventListener('hashchange',route);
+if(location.hash.slice(1)==='portal')portalLoading();
 (async()=>{try{const session=await api('me');user=session.user;initialPortalData=session.portal||null;portalProfile=session.portal?.profile||{};await route()}catch(e){app.innerHTML='<div class="wrap panel">Unable to load the chapter website. Please refresh.</div>';console.error(e)}})();
 
 let labelCount=0;
