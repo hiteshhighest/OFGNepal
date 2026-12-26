@@ -2,11 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index?path=$1" },
-    { "source": "/programs", "destination": "/index.html" },
-    { "source": "/events", "destination": "/index.html" },
-    { "source": "/gallery", "destination": "/index.html" },
-    { "source": "/team", "destination": "/index.html" },
-    { "source": "/get-involved", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "/api/index?path=$1" }
   ]
 }

@@ -43,6 +43,14 @@ const str=(v,n=2000)=>String(v||'').trim().slice(0,n);
 function need(v,label){if(!v)throw Error(label+' is required');return v}
 function date(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v)))throw Error('Valid date required');return v}
 function safeImage(v){if(v && !/^https:\/\//i.test(v) && !/^\/uploads\/[a-zA-Z0-9._-]+$/.test(v))throw Error('Use an HTTPS image URL or uploaded image');return v}
+const seoPages={
+ '/':{title:'Origami For Good Nepal | Origami Workshops & Volunteering',description:'Origami For Good Nepal is a youth-led volunteer organization bringing people together through origami workshops, creative learning and community service.',content:'<section class="home-hero"><div class="wrap hero"><div><p class="eyebrow">Origami For Good Nepal</p><h1>Creative action.<br><em>Lasting impact.</em></h1><p class="lead">A youth-led community in Nepal using origami workshops, creative learning and volunteering to bring people together and support community impact.</p><div class="actions"><a class="btn" href="/get-involved">Volunteer in Nepal</a><a class="text-link" href="/programs">Explore our programs</a></div></div><div class="hero-image" role="img" aria-label="Illustration of an origami crane"><p aria-hidden="true">Paper, patience and purpose</p></div></div></section><section class="block"><div class="wrap"><h2>Youth-led creativity for community impact</h2><p>Origami For Good Nepal creates opportunities for young people to learn, volunteer and connect through hands-on paper folding workshops and community events.</p></div></section>'},
+ '/programs':{title:'Origami Workshops & Community Programs | OFG Nepal',description:'Explore origami workshops and community programs in Nepal that encourage creative learning, hands-on activities and youth participation.',content:'<section class="page-intro"><div class="wrap"><p class="eyebrow">Our work</p><h1>Origami workshops and community programs.</h1><p class="lead">Explore hands-on origami workshops, creative learning sessions and community programs led by young volunteers in Nepal.</p></div></section>'},
+ '/events':{title:'Origami Workshops & Volunteer Events in Nepal | OFG Nepal',description:'Find upcoming Origami For Good Nepal workshops, volunteer gatherings and community events focused on creativity and service.',content:'<section class="page-intro"><div class="wrap"><p class="eyebrow">Join us</p><h1>Origami workshops and volunteer events.</h1><p class="lead">Browse Origami For Good Nepal workshops, volunteer gatherings and community activities. Check back for newly announced events.</p></div></section>'},
+ '/gallery':{title:'Origami For Good Nepal Gallery | Workshops & Community',description:'View moments from origami workshops, youth volunteers and community activities with Origami For Good Nepal.',content:'<section class="page-intro"><div class="wrap"><p class="eyebrow">Chapter moments</p><h1>Origami workshop and community gallery.</h1><p class="lead">See moments from the people, workshops and shared work that make this community.</p></div></section>'},
+ '/team':{title:'Our Volunteer Team | Origami For Good Nepal',description:'Meet the youth volunteers behind Origami For Good Nepal and their work in creative learning, origami and community service.',content:'<section class="page-intro"><div class="wrap"><p class="eyebrow">The people behind the folds</p><h1>Meet our volunteer team.</h1><p class="lead">Meet the volunteers who make space for creativity, connection and community service.</p></div></section>'},
+ '/get-involved':{title:'Volunteer in Nepal | Origami For Good Nepal',description:'Join Origami For Good Nepal as a volunteer. Share your time, skills and ideas through origami workshops and community activities.',content:'<section class="page-intro"><div class="wrap"><p class="eyebrow">Volunteer</p><h1>Volunteer with Origami For Good Nepal.</h1><p class="lead">Join a youth-led volunteer community in Nepal. Share your time, skills and ideas through origami workshops, creative activities and community events.</p></div></section>'}
+};
 async function sendMail(m){
  if(!process.env.GMAIL_USER||!process.env.GMAIL_APP_PASSWORD||!process.env.CONTACT_EMAIL)return false;
  const mail=require('nodemailer').createTransport({service:'gmail',auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD}});
@@ -130,10 +138,23 @@ http.createServer(async(req,res)=>{
   return json(res,404,{error:'Not found'});
  }
  if(method!=='GET')return json(res,405,{error:'Method not allowed'});
- const root=path.join(__dirname,'public');const pageRoutes=new Set(['/','/programs','/events','/gallery','/team','/get-involved']);let file=path.resolve(root,'.'+(pageRoutes.has(p)?'/index.html':decodeURIComponent(p)));
+ const root=path.join(__dirname,'public');const pageRoutes=new Set(Object.keys(seoPages));let file=path.resolve(root,'.'+(pageRoutes.has(p)?(p==='/'?'/index.html':p+'/index.html'):decodeURIComponent(p)));
  if(!file.startsWith(root+path.sep))return json(res,403,{error:'Forbidden'});
  if(!fs.existsSync(file)||!fs.statSync(file).isFile())return json(res,404,{error:'Not found'});
  const ext=path.extname(file);const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg','.jfif':'image/jpeg','.webp':'image/webp'};
+ if(ext==='.html'&&pageRoutes.has(p)){
+  const seo=seoPages[p];let html=fs.readFileSync(file,'utf8');
+  html=html.replace(/<title>[\s\S]*?<\/title>/,`<title>${seo.title.replace(/&/g,'&amp;')}</title>`)
+   .replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${seo.description}">`)
+   .replace(/<meta property="og:title" content="[^"]*">/,`<meta property="og:title" content="${seo.title.replace(/&/g,'&amp;')}">`)
+   .replace(/<meta property="og:description" content="[^"]*">/,`<meta property="og:description" content="${seo.description}">`)
+   .replace(/<meta name="twitter:title" content="[^"]*">/,`<meta name="twitter:title" content="${seo.title.replace(/&/g,'&amp;')}">`)
+   .replace(/<meta name="twitter:description" content="[^"]*">/,`<meta name="twitter:description" content="${seo.description}">`)
+   .replace(/<link rel="canonical" href="[^"]*">/,`<link rel="canonical" href="https://ofgnepal.vercel.app${p==='/'?'/':p}">`)
+   .replace(/<meta property="og:url" content="[^"]*">/,`<meta property="og:url" content="https://ofgnepal.vercel.app${p==='/'?'/':p}">`)
+   .replace('<main id="app"></main>',`<main id="app">${seo.content}</main>`);
+  res.writeHead(200,{'Content-Type':types[ext],'X-Content-Type-Options':'nosniff'});res.end(html);return;
+ }
  res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
  }catch(e){console.error(e.message);if(!res.headersSent)json(res,400,{error:e.message.includes('UNIQUE')?'Email already exists':e.message});else res.end()}
 }).listen(Number(process.env.PORT||3000),()=>console.log('OFG Nepal running on http://localhost:'+(process.env.PORT||3000)));
