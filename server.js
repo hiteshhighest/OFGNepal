@@ -120,6 +120,7 @@ http.createServer(async(req,res)=>{
    const b=await body(req);if(b.kind==='entry'){db.prepare('DELETE FROM attendance WHERE event_id=?').run(Number(b.id));db.prepare('DELETE FROM entries WHERE id=?').run(Number(b.id))}
    else if(b.kind==='hours')db.prepare('DELETE FROM hours WHERE id=?').run(Number(b.id));
    else if(b.kind==='message')db.prepare('DELETE FROM messages WHERE id=?').run(Number(b.id));
+   else if(b.kind==='volunteer'){const id=Number(b.id);if(!Number.isSafeInteger(id)||id<1)throw Error('Invalid volunteer');const volunteer=db.prepare("SELECT id FROM users WHERE id=? AND role='volunteer'").get(id);if(!volunteer)return json(res,404,{error:'Volunteer not found'});db.exec('BEGIN');try{db.prepare('DELETE FROM attendance WHERE user_id=?').run(id);db.prepare('DELETE FROM hours WHERE user_id=?').run(id);db.prepare("DELETE FROM users WHERE id=? AND role='volunteer'").run(id);db.exec('COMMIT')}catch(error){db.exec('ROLLBACK');throw error}for(const [token,session] of sessions)if(session.id===id)sessions.delete(token)}
    else throw Error('Invalid item');return json(res,200,{ok:true});
   }
   if(p==='/api/upload'&&method==='POST'){

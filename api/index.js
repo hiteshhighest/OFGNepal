@@ -246,6 +246,12 @@ async function handle(req, res) {
     if (body.kind === 'entry') await sql.transaction([sql`DELETE FROM attendance WHERE event_id=${id}`, sql`DELETE FROM entries WHERE id=${id}`]);
     else if (body.kind === 'hours') await sql`DELETE FROM hours WHERE id=${id}`;
     else if (body.kind === 'message') await sql`DELETE FROM messages WHERE id=${id}`;
+    else if (body.kind === 'volunteer') {
+      if (!Number.isSafeInteger(id) || id < 1) return json(res, 400, { error: 'Invalid volunteer.' });
+      const rows = await sql`SELECT id FROM users WHERE id=${id} AND role='volunteer'`;
+      if (!rows.length) return json(res, 404, { error: 'Volunteer not found.' });
+      await sql.transaction([sql`DELETE FROM attendance WHERE user_id=${id}`, sql`DELETE FROM hours WHERE user_id=${id}`, sql`DELETE FROM users WHERE id=${id} AND role='volunteer'`]);
+    }
     else return json(res, 400, { error: 'Invalid item.' });
     return json(res, 200, { ok: true });
   }
