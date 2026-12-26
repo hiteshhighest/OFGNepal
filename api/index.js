@@ -108,6 +108,13 @@ async function sendMail(message) {
   const transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
   await transport.sendMail({ from: process.env.GMAIL_USER, to: process.env.CONTACT_EMAIL, replyTo: message.email, subject: 'OFG Nepal: ' + message.type, text: message.name + ' <' + message.email + '>\n\n' + message.body });
 }
+const defaultTemplates = { accepted: 'Hello {{name}},\n\nWe are happy to let you know that your volunteer application has been accepted. We look forward to having you with us.\n\nBest,\nOrigami For Good Nepal', rejected: 'Hello {{name}},\n\nThank you for applying to volunteer with us. We are unable to offer you a place at this time. We appreciate your interest and wish you the best.\n\nBest,\nOrigami For Good Nepal' };
+function applicationVars(message) {
+  const vars = { name: message.name, email: message.email };
+  const labels = { age: /^Age$/i, phone: /^Phone number$/i, location: /^Where are you from\?$/i, instagram: /^Instagram Link$/i, grade: /^What grade are you in currently\?/i, activities: /^What activities are you interested/i, experience: /^Do you have any previous volunteering/i, skills: /^Any skills or hobbies/i, origami_skill: /^On a scale of 1 to 10/i, hours: /^How many hours per month/i };
+  for (const block of message.body.split(/\n\n/)) { const i = block.indexOf('\n'); if (i < 0) continue; const label = block.slice(0, i).trim(), value = block.slice(i + 1).trim(); for (const [key, re] of Object.entries(labels)) if (re.test(label)) vars[key] = value || 'Not provided'; }
+  return vars;
+}
 
 async function handle(req, res) {
   const requestUrl = new URL(req.url, 'https://vercel.invalid');
@@ -165,7 +172,27 @@ async function handle(req, res) {
       sql`SELECT * FROM messages ORDER BY id DESC`,
       sql`SELECT * FROM entries ORDER BY id DESC`,
     ]);
-    return json(res, 200, { users, hours, attendance, messages, entries });
+    const setting = await sql`SELECT value FROM app_settings WHERE key='decision_templates'`;
+    let templates = defaultTemplates; try { if (setting[0]) templates = JSON.parse(setting[0].value); } catch {}
+    return json(res, 200, { users, hours, attendance, messages, entries, templates });
+  }
+  if (path === 'admin/templates' && method === 'POST') {
+    const body = await readBody(req), templates = { accepted: need(str(body.accepted, 10000), 'Accepted message'), rejected: need(str(body.rejected, 10000), 'Rejected message') };
+    await sql`INSERT INTO app_settings(key,value) VALUES ('decision_templates',${JSON.stringify(templates)}) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`;
+    return json(res, 200, { ok: true });
+  }
+  if (path === 'admin/decision' && method === 'POST') {
+    const body = await readBody(req), decision = body.decision;
+    if (!['accepted', 'rejected'].includes(decision)) return json(res, 400, { error: 'Choose accepted or rejected.' });
+    const rows = await sql`SELECT * FROM messages WHERE id=${Number(body.message_id)} AND type='Volunteer application'`;
+    const message = rows[0]; if (!message) return json(res, 404, { error: 'Volunteer application not found.' });
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return json(res, 503, { error: 'Email delivery is not configured on the server.' });
+    const setting = await sql`SELECT value FROM app_settings WHERE key='decision_templates'`;
+    let templates = defaultTemplates; try { if (setting[0]) templates = JSON.parse(setting[0].value); } catch {}
+    const vars = applicationVars(message), text = templates[decision].replace(/\{\{([a-z_]+)\}\}/gi, (_, key) => vars[key.toLowerCase()] || 'Not provided');
+    const transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+    await transport.sendMail({ from: process.env.GMAIL_USER, to: message.email, replyTo: process.env.GMAIL_USER, subject: 'OFG Nepal: Volunteer application ' + decision, text });
+    return json(res, 200, { ok: true });
   }
   if (path === 'users' && method === 'POST') {
     const body = await readBody(req), email = need(str(body.email, 254), 'Email').toLowerCase(), password = str(body.password, 256);
