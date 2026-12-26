@@ -116,7 +116,7 @@ http.createServer(async(req,res)=>{
    db.prepare("INSERT INTO users(name,email,password,role) VALUES(?,?,?,'volunteer')").run(need(str(b.name,100),'Name'),email,hash(pw));return json(res,200,{ok:true});
   }
   if(p==='/api/hours'&&method==='POST'){
-   const b=await body(req);const amount=Number(b.amount);if(!(amount>0&&amount<=24)||!db.prepare("SELECT id FROM users WHERE id=? AND role='volunteer'").get(Number(b.user_id)))throw Error('Valid volunteer and hours required');
+   const b=await body(req);const amount=Number(b.amount);if(!(Number.isFinite(amount)&&amount!==0&&Math.abs(amount)<=24)||!db.prepare("SELECT id FROM users WHERE id=? AND role='volunteer'").get(Number(b.user_id)))throw Error('Valid volunteer and hours required');
    db.prepare('INSERT INTO hours(user_id,date,amount,note) VALUES(?,?,?,?)').run(Number(b.user_id),date(b.date),amount,need(str(b.note,500),'Activity'));return json(res,200,{ok:true});
   }
   if(p==='/api/attendance'&&method==='POST'){

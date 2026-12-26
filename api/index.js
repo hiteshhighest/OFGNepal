@@ -219,7 +219,7 @@ async function handle(req, res) {
   }
   if (path === 'hours' && method === 'POST') {
     const body = await readBody(req), amount = Number(body.amount), userId = Number(body.user_id);
-    if (!(amount > 0 && amount <= 24) || !validDate(str(body.date))) return json(res, 400, { error: 'Enter a valid volunteer, date and hours amount.' });
+    if (!(Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 24) || !validDate(str(body.date))) return json(res, 400, { error: 'Enter a valid volunteer, date and hours amount.' });
     const rows = await sql`INSERT INTO hours(user_id,date,amount,note) SELECT id,${body.date},${amount},${need(str(body.note, 500), 'Activity')} FROM users WHERE id=${userId} AND role='volunteer' RETURNING id`;
     if (!rows.length) return json(res, 400, { error: 'Volunteer not found.' });
     return json(res, 200, { ok: true });
