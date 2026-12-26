@@ -83,13 +83,14 @@ http.createServer(async(req,res)=>{
    db.prepare('UPDATE users SET password=? WHERE id=?').run(hash(newPassword),u.id);return json(res,200,{ok:true});
   }
   if(p==='/api/message'&&method==='POST'){
-   const b=await body(req);const messageType=b.type==='involved'?'Volunteer application':b.type==='certificate'?'Certificate request':b.type==='origami'?'Origami submission':'Contact';const m={type:messageType,name:need(str(b.name,100),'Name'),email:need(str(b.email,254),'Email'),body:need(str(b.body,10000),'Message')};
+   const b=await body(req);if(['certificate','origami'].includes(b.type)&&(!u||u.role!=='volunteer'))return json(res,401,{error:'Please sign in with a volunteer account'});const messageType=b.type==='involved'?'Volunteer application':b.type==='certificate'?'Certificate request':b.type==='origami'?'Origami submission':'Contact';const m={type:messageType,name:need(str(b.name,100),'Name'),email:need(str(b.email,254),'Email'),body:need(str(b.body,10000),'Message')};
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email))throw Error('Valid email required');
    db.prepare('INSERT INTO messages(type,name,email,body,created) VALUES(?,?,?,?,?)').run(m.type,m.name,m.email,m.body,new Date().toISOString());
    try{await sendMail(m)}catch(e){console.error('Email delivery failed:',e.message)}
    return json(res,200,{ok:true});
   }
-  if(p==='/api/submission-upload'&&method==='POST'){
+  if((p==='/api/submission-upload'||p==='/api/upload')&&method==='POST'){
+   if(!u||u.role!=='volunteer')return json(res,401,{error:'Please sign in with a volunteer account'});
    const b=await body(req);const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.data||'');if(!match)throw Error('PNG, JPEG or WebP required');
    const image=Buffer.from(match[2],'base64');if(image.length>600000)throw Error('Each image must be under 600 KB');
    const dir=path.join(__dirname,'public','uploads');fs.mkdirSync(dir,{recursive:true});const name=crypto.randomUUID()+'.'+match[1];fs.writeFileSync(path.join(dir,name),image);return json(res,200,{url:'/uploads/'+name});
@@ -135,10 +136,6 @@ http.createServer(async(req,res)=>{
    else if(b.kind==='message')db.prepare('DELETE FROM messages WHERE id=?').run(Number(b.id));
    else if(b.kind==='volunteer'){const id=Number(b.id);if(!Number.isSafeInteger(id)||id<1)throw Error('Invalid volunteer');const volunteer=db.prepare("SELECT id FROM users WHERE id=? AND role='volunteer'").get(id);if(!volunteer)return json(res,404,{error:'Volunteer not found'});db.exec('BEGIN');try{db.prepare('DELETE FROM attendance WHERE user_id=?').run(id);db.prepare('DELETE FROM hours WHERE user_id=?').run(id);db.prepare("DELETE FROM users WHERE id=? AND role='volunteer'").run(id);db.exec('COMMIT')}catch(error){db.exec('ROLLBACK');throw error}for(const [token,session] of sessions)if(session.id===id)sessions.delete(token)}
    else throw Error('Invalid item');return json(res,200,{ok:true});
-  }
-  if(p==='/api/upload'&&method==='POST'){
-   const b=await body(req);const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.data||'');if(!match)throw Error('PNG, JPEG or WebP required');
-   const dir=path.join(__dirname,'public','uploads');fs.mkdirSync(dir,{recursive:true});const name=crypto.randomUUID()+'.'+match[1];fs.writeFileSync(path.join(dir,name),Buffer.from(match[2],'base64'));return json(res,200,{url:'/uploads/'+name});
   }
   return json(res,404,{error:'Not found'});
  }

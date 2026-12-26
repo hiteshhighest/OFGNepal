@@ -127,7 +127,9 @@ async function handle(req, res) {
   }
   if (path === 'logout' && method === 'POST') return json(res, 200, { ok: true }, { 'Set-Cookie': clearCookie() });
   if (path === 'message' && method === 'POST') {
-    const body = await readBody(req), message = { type: body.type === 'involved' ? 'Volunteer application' : 'Contact', name: need(str(body.name, 100), 'Name'), email: need(str(body.email, 254), 'Email'), body: need(str(body.body, 10000), 'Message') };
+    const body = await readBody(req);
+    if (['certificate', 'origami'].includes(body.type) && (!user || user.role !== 'volunteer')) return json(res, 401, { error: 'Please sign in with a volunteer account.' });
+    const message = { type: body.type === 'involved' ? 'Volunteer application' : body.type === 'certificate' ? 'Certificate request' : body.type === 'origami' ? 'Origami submission' : 'Contact', name: need(str(body.name, 100), 'Name'), email: need(str(body.email, 254), 'Email'), body: need(str(body.body, 10000), 'Message') };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(message.email)) return json(res, 400, { error: 'Valid email required.' });
     await sql`INSERT INTO messages(type,name,email,body,created) VALUES (${message.type},${message.name},${message.email},${message.body},${new Date().toISOString()})`;
     try { await sendMail(message); } catch (error) { console.error('Email delivery failed:', error.message); }
@@ -142,6 +144,16 @@ async function handle(req, res) {
     return json(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader(user, changed[0].session_version) });
   }
   if (!user) return json(res, 401, { error: 'Please sign in.' });
+  if (path === 'upload' && method === 'POST') {
+    if (user.role !== 'volunteer') return json(res, 403, { error: 'Volunteer account required.' });
+    const body = await readBody(req, 1000000), match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(body.data || '');
+    if (!match) return json(res, 400, { error: 'PNG, JPEG or WebP required.' });
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > 600000) return json(res, 400, { error: 'Image must be under 600 KB.' });
+    const extension = match[1] === 'jpeg' ? 'jpg' : match[1];
+    const blob = await put('uploads/' + crypto.randomUUID() + '.' + extension, buffer, { access: 'public', contentType: 'image/' + match[1], addRandomSuffix: false });
+    return json(res, 200, { url: blob.url });
+  }
   if (path === 'portal' && method === 'GET') {
     const [hours, events] = await sql.transaction([
       sql`SELECT * FROM hours WHERE user_id=${user.id} ORDER BY date DESC,id DESC`,
@@ -233,15 +245,6 @@ async function handle(req, res) {
     }
     else return json(res, 400, { error: 'Invalid item.' });
     return json(res, 200, { ok: true });
-  }
-  if (path === 'upload' && method === 'POST') {
-    const body = await readBody(req, 1000000), match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(body.data || '');
-    if (!match) return json(res, 400, { error: 'PNG, JPEG or WebP required.' });
-    const buffer = Buffer.from(match[2], 'base64');
-    if (!buffer.length || buffer.length > 600000) return json(res, 400, { error: 'Image must be under 600 KB.' });
-    const extension = match[1] === 'jpeg' ? 'jpg' : match[1];
-    const blob = await put('uploads/' + crypto.randomUUID() + '.' + extension, buffer, { access: 'public', contentType: 'image/' + match[1], addRandomSuffix: false });
-    return json(res, 200, { url: blob.url });
   }
   return json(res, 404, { error: 'Not found.' });
 }
