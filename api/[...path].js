@@ -98,11 +98,15 @@ async function currentUser(req, sql) {
 }
 
 async function portalSnapshot(sql, userId) {
-  const [hours, events] = await sql.transaction([
+  const [hours, events, accounts, applications] = await sql.transaction([
     sql`SELECT * FROM hours WHERE user_id=${userId} ORDER BY date DESC,id DESC`,
     sql`SELECT e.*,a.status FROM entries e LEFT JOIN attendance a ON a.event_id=e.id AND a.user_id=${userId} WHERE e.kind='event' ORDER BY e.date`,
+    sql`SELECT name,email FROM users WHERE id=${userId}`,
+    sql`SELECT body FROM messages WHERE type='Volunteer application' AND lower(email)=lower((SELECT email FROM users WHERE id=${userId})) ORDER BY id DESC LIMIT 1`,
   ]);
-  return { hours, events };
+  const account = accounts[0], blocks = (applications[0]?.body || '').split(/\n\n/);
+  const field = pattern => { for (const block of blocks) { const i = block.indexOf('\n'); if (i >= 0 && pattern.test(block.slice(0, i).trim())) return block.slice(i + 1).trim(); } return ''; };
+  return { hours, events, profile: { name: account.name, email: account.email, phone: field(/^Phone number$/i), location: field(/^Where are you from\?$/i) } };
 }
 
 async function sendMail(message) {
