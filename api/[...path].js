@@ -97,6 +97,14 @@ async function currentUser(req, sql) {
   } catch { return null; }
 }
 
+async function portalSnapshot(sql, userId) {
+  const [hours, events] = await sql.transaction([
+    sql`SELECT * FROM hours WHERE user_id=${userId} ORDER BY date DESC,id DESC`,
+    sql`SELECT e.*,a.status FROM entries e LEFT JOIN attendance a ON a.event_id=e.id AND a.user_id=${userId} WHERE e.kind='event' ORDER BY e.date`,
+  ]);
+  return { hours, events };
+}
+
 async function sendMail(message) {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD || !process.env.CONTACT_EMAIL) return;
   const transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
@@ -112,7 +120,7 @@ async function handle(req, res) {
   const user = await currentUser(req, sql);
 
   if (path === 'public' && method === 'GET') return json(res, 200, { entries: await sql`SELECT * FROM entries ORDER BY id DESC` });
-  if (path === 'me' && method === 'GET') return json(res, 200, { user: user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null });
+  if (path === 'me' && method === 'GET') return json(res, 200, { user: user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null, portal: user?.role === 'volunteer' ? await portalSnapshot(sql, user.id) : null });
   if (path === 'login' && method === 'POST') {
     const key = clientKey(req), now = Date.now(), attempt = attempts.get(key) || { count: 0, until: now + 600000 };
     if (attempt.until < now) { attempt.count = 0; attempt.until = now + 600000; }
@@ -123,7 +131,7 @@ async function handle(req, res) {
     const account = rows[0];
     if (!account || !verify(password, account.password)) return json(res, 401, { error: 'Incorrect email or password.' });
     attempts.delete(key);
-    return json(res, 200, { user: { id: account.id, name: account.name, email: account.email, role: account.role } }, { 'Set-Cookie': cookieHeader(account, account.session_version) });
+    return json(res, 200, { user: { id: account.id, name: account.name, email: account.email, role: account.role }, portal: account.role === 'volunteer' ? await portalSnapshot(sql, account.id) : null }, { 'Set-Cookie': cookieHeader(account, account.session_version) });
   }
   if (path === 'logout' && method === 'POST') return json(res, 200, { ok: true }, { 'Set-Cookie': clearCookie() });
   if (path === 'message' && method === 'POST') {
@@ -155,11 +163,7 @@ async function handle(req, res) {
     return json(res, 200, { url: blob.url });
   }
   if (path === 'portal' && method === 'GET') {
-    const [hours, events] = await sql.transaction([
-      sql`SELECT * FROM hours WHERE user_id=${user.id} ORDER BY date DESC,id DESC`,
-      sql`SELECT e.*,a.status FROM entries e LEFT JOIN attendance a ON a.event_id=e.id AND a.user_id=${user.id} WHERE e.kind='event' ORDER BY e.date`,
-    ]);
-    return json(res, 200, { hours, events });
+    return json(res, 200, await portalSnapshot(sql, user.id));
   }
   if (user.role !== 'admin') return json(res, 403, { error: 'Administrator access required.' });
   if (path === 'admin' && method === 'GET') {

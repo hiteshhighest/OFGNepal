@@ -38,6 +38,7 @@ const sessions=new Map();
 const attempts=new Map();
 function json(res,status,obj,headers={}){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store',...headers});res.end(JSON.stringify(obj))}
 function current(req){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('ofg_session='))?.slice(12);const s=sessions.get(token);if(!s||s.until<Date.now()){sessions.delete(token);return null}return db.prepare('SELECT id,name,email,role FROM users WHERE id=?').get(s.id)||null}
+function portalSnapshot(id){return {hours:db.prepare('SELECT * FROM hours WHERE user_id=? ORDER BY date DESC,id DESC').all(id),events:db.prepare("SELECT e.*,a.status FROM entries e LEFT JOIN attendance a ON a.event_id=e.id AND a.user_id=? WHERE e.kind='event' ORDER BY e.date").all(id)}}
 async function body(req){let str='';for await(const chunk of req){str+=chunk;if(str.length>1000000)throw Error('Request too large')}return JSON.parse(str||'{}')}
 const str=(v,n=2000)=>String(v||'').trim().slice(0,n);
 function need(v,label){if(!v)throw Error(label+' is required');return v}
@@ -66,13 +67,13 @@ http.createServer(async(req,res)=>{
   if(method!=='GET' && req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)return json(res,403,{error:'Invalid origin'});
   const u=current(req);
   if(p==='/api/public'&&method==='GET')return json(res,200,{entries:db.prepare('SELECT * FROM entries ORDER BY id DESC').all()});
-  if(p==='/api/me'&&method==='GET')return json(res,200,{user:u});
+  if(p==='/api/me'&&method==='GET')return json(res,200,{user:u,portal:u?.role==='volunteer'?portalSnapshot(u.id):null});
   if(p==='/api/login'&&method==='POST'){
    const b=await body(req);const key=req.socket.remoteAddress;const a=attempts.get(key)||{count:0,until:Date.now()+600000};if(a.until<Date.now()){a.count=0;a.until=Date.now()+600000}if(a.count>=30)return json(res,429,{error:'Try again later'});a.count++;attempts.set(key,a);
    const user=db.prepare('SELECT * FROM users WHERE email=?').get(str(b.email,254).toLowerCase());
    if(!user||!verify(str(b.password,256),user.password))return json(res,401,{error:'Incorrect email or password'});
    attempts.delete(key);const token=crypto.randomBytes(32).toString('hex');sessions.set(token,{id:user.id,until:Date.now()+86400000});
-   return json(res,200,{user:{id:user.id,name:user.name,email:user.email,role:user.role}},{'Set-Cookie':'ofg_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(process.env.NODE_ENV==='production'?'; Secure':'')});
+   return json(res,200,{user:{id:user.id,name:user.name,email:user.email,role:user.role},portal:user.role==='volunteer'?portalSnapshot(user.id):null},{'Set-Cookie':'ofg_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(process.env.NODE_ENV==='production'?'; Secure':'')});
   }
   if(p==='/api/logout'&&method==='POST'){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('ofg_session='))?.slice(12);sessions.delete(token);return json(res,200,{ok:true},{'Set-Cookie':'ofg_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})}
   if(p==='/api/password'&&method==='POST'){
@@ -96,7 +97,7 @@ http.createServer(async(req,res)=>{
    const dir=path.join(__dirname,'public','uploads');fs.mkdirSync(dir,{recursive:true});const name=crypto.randomUUID()+'.'+match[1];fs.writeFileSync(path.join(dir,name),image);return json(res,200,{url:'/uploads/'+name});
   }
   if(!u)return json(res,401,{error:'Please sign in'});
-  if(p==='/api/portal'&&method==='GET')return json(res,200,{hours:db.prepare('SELECT * FROM hours WHERE user_id=? ORDER BY date DESC,id DESC').all(u.id),events:db.prepare("SELECT e.*,a.status FROM entries e LEFT JOIN attendance a ON a.event_id=e.id AND a.user_id=? WHERE e.kind='event' ORDER BY e.date").all(u.id)});
+  if(p==='/api/portal'&&method==='GET')return json(res,200,portalSnapshot(u.id));
   if(u.role!=='admin')return json(res,403,{error:'Administrator access required'});
   if(p==='/api/users/password'&&method==='POST'){
    const b=await body(req),id=Number(b.user_id),password=str(b.password,256);
