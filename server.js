@@ -83,11 +83,16 @@ http.createServer(async(req,res)=>{
    db.prepare('UPDATE users SET password=? WHERE id=?').run(hash(newPassword),u.id);return json(res,200,{ok:true});
   }
   if(p==='/api/message'&&method==='POST'){
-   const b=await body(req);const m={type:b.type==='involved'?'Volunteer application':'Contact',name:need(str(b.name,100),'Name'),email:need(str(b.email,254),'Email'),body:need(str(b.body,10000),'Message')};
+   const b=await body(req);const messageType=b.type==='involved'?'Volunteer application':b.type==='certificate'?'Certificate request':b.type==='origami'?'Origami submission':'Contact';const m={type:messageType,name:need(str(b.name,100),'Name'),email:need(str(b.email,254),'Email'),body:need(str(b.body,10000),'Message')};
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email))throw Error('Valid email required');
    db.prepare('INSERT INTO messages(type,name,email,body,created) VALUES(?,?,?,?,?)').run(m.type,m.name,m.email,m.body,new Date().toISOString());
    try{await sendMail(m)}catch(e){console.error('Email delivery failed:',e.message)}
    return json(res,200,{ok:true});
+  }
+  if(p==='/api/submission-upload'&&method==='POST'){
+   const b=await body(req);const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.data||'');if(!match)throw Error('PNG, JPEG or WebP required');
+   const image=Buffer.from(match[2],'base64');if(image.length>600000)throw Error('Each image must be under 600 KB');
+   const dir=path.join(__dirname,'public','uploads');fs.mkdirSync(dir,{recursive:true});const name=crypto.randomUUID()+'.'+match[1];fs.writeFileSync(path.join(dir,name),image);return json(res,200,{url:'/uploads/'+name});
   }
   if(!u)return json(res,401,{error:'Please sign in'});
   if(p==='/api/portal'&&method==='GET')return json(res,200,{hours:db.prepare('SELECT * FROM hours WHERE user_id=? ORDER BY date DESC,id DESC').all(u.id),events:db.prepare("SELECT e.*,a.status FROM entries e LEFT JOIN attendance a ON a.event_id=e.id AND a.user_id=? WHERE e.kind='event' ORDER BY e.date").all(u.id)});
