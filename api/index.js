@@ -189,9 +189,19 @@ async function handle(req, res) {
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return json(res, 503, { error: 'Email delivery is not configured on the server.' });
     const setting = await sql`SELECT value FROM app_settings WHERE key='decision_templates'`;
     let templates = defaultTemplates; try { if (setting[0]) templates = JSON.parse(setting[0].value); } catch {}
-    const vars = applicationVars(message), text = templates[decision].replace(/\{\{([a-z_]+)\}\}/gi, (_, key) => vars[key.toLowerCase()] || 'Not provided');
+    const vars = applicationVars(message), draft = templates[decision].replace(/\{\{([a-z_]+)\}\}/gi, (_, key) => vars[key.toLowerCase()] || 'Not provided');
+    const text = need(str(body.text, 20000) || draft, 'Message'), subject = need(str(body.subject, 250) || ('OFG Nepal: Volunteer application ' + decision), 'Subject');
     const transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
-    await transport.sendMail({ from: process.env.GMAIL_USER, to: message.email, replyTo: process.env.GMAIL_USER, subject: 'OFG Nepal: Volunteer application ' + decision, text });
+    await transport.sendMail({ from: process.env.GMAIL_USER, to: message.email, replyTo: process.env.GMAIL_USER, subject, text });
+    return json(res, 200, { ok: true });
+  }
+  if (path === 'admin/reply' && method === 'POST') {
+    const body = await readBody(req), rows = await sql`SELECT * FROM messages WHERE id=${Number(body.message_id)} AND type='Contact'`, message = rows[0];
+    if (!message) return json(res, 404, { error: 'Contact message not found.' });
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return json(res, 503, { error: 'Email delivery is not configured on the server.' });
+    const subject = need(str(body.subject, 250), 'Subject'), text = need(str(body.text, 20000), 'Message');
+    const transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+    await transport.sendMail({ from: process.env.GMAIL_USER, to: message.email, replyTo: process.env.GMAIL_USER, subject, text });
     return json(res, 200, { ok: true });
   }
   if (path === 'users' && method === 'POST') {
